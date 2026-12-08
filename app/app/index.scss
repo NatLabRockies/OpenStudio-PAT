@@ -870,3 +870,28 @@ h5.measure-type {
  */
 /* inject */
 /* endinject */
+
+// Weights of discrete variables (algorithmic analysis)
+.discrete-weight.ng-invalid {
+  border-color: #a94442;
+}
+
+.discrete-weight-error,
+.discrete-weight-missing {
+  display: none;
+  font-size: 12px;
+}
+
+.discrete-weight-error {
+  color: #a94442;
+}
+
+.discrete-weight-missing {
+  color: #8a6d3b;
+}
+
+// the range message shows for an invalid entry; the missing-weight message only while the field is valid
+.discrete-weight.ng-invalid ~ .discrete-weight-error,
+.discrete-weight.ng-valid ~ .discrete-weight-missing {
+  display: block;
+}
