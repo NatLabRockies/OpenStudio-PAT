@@ -45,6 +45,26 @@ export class TmpProject {
     return JSON.parse(fs.readFileSync(path.join(this.dir, fileName), 'utf8'));
   }
 
+  /** Path of the file that addLocalResult() writes for a datapoint */
+  localResultPath(datapointID: string) {
+    return path.join(this.dir, 'localResults', datapointID, 'result.txt');
+  }
+
+  /** Writes a stand-in for the results that a run downloads for a datapoint */
+  addLocalResult(datapointID: string) {
+    fs.mkdirSync(path.dirname(this.localResultPath(datapointID)), { recursive: true });
+    fs.writeFileSync(this.localResultPath(datapointID), 'results of an earlier run');
+  }
+
+  hasLocalResult(datapointID: string) {
+    return fs.existsSync(this.localResultPath(datapointID));
+  }
+
+  /** Files of the given extension in the project folder, such as the exported OSA zip */
+  filesWithExtension(extension: string) {
+    return fs.readdirSync(this.dir).filter(fileName => fileName.endsWith(`.${extension}`));
+  }
+
   remove() {
     try {
       fs.rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

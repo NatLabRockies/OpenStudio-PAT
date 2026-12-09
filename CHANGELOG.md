@@ -9,3 +9,4 @@ Version 3.11.0
 * A weight outside 0 to 1 is now marked on the Analysis tab and stops the OSA export and the run with a message. It was previously dropped without notice.
 * Weights that add up to more than 1 now stop the OSA export and the run with a message. The analysis previously ran with the weights rescaled by the server.
 * The Delta X field no longer drops values with more than two decimal places.
+* Starting a run no longer deletes the results of the previous run when the OSA export stops with an error. The old results are now deleted only after the OSA has been exported.

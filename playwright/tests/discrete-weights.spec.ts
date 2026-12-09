@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { appHooksSetup, removeListenersAndCloseApp } from './shared.spec';
+import { App } from '../App';
 import { EXPECTED_DETAILS_BY_PAGE, Page, Projects } from '../constants';
+import { IPC_MAIN_HANDLE_MOCKS } from '../mocks';
 import {
   AnalysisPO,
   MissingWeightsToastPO,
@@ -29,6 +31,34 @@ const getExportedWeights = (project: TmpProject) => {
     .variables.find((v: any) => v.argument.name === ARGUMENT);
   const discrete = variable.uncertainty_description.attributes.find((a: any) => a.name === 'discrete');
   return discrete.values_and_weights;
+};
+
+// What the app's Project service holds for the open project
+const getOpenProject = (): Promise<{ name: string; variablesMissingWeights: number }> =>
+  App.page.evaluate(() => {
+    const project = (window as any).angular.element(document.querySelector('[ng-app]')).injector().get('Project');
+    return { name: project.getProjectName(), variablesMissingWeights: project.getMissingWeights().length };
+  });
+
+// File > Open Project, with the folder dialog answered by the mock
+const openProject = async (project: TmpProject) => {
+  // The mock that opened the first project is still set
+  await App.removeIpcMainHandler(IPC_MAIN_HANDLE_MOCKS.showOpenDialogChannel);
+  const dialogShown = App.mockIpcMainHandle(IPC_MAIN_HANDLE_MOCKS.showOpenDialogChannel, project.showOpenDialogMock);
+  await App.page.evaluate(() => {
+    (window as any).angular.element(document.querySelector('[ng-app]')).injector().get('SetProject').openProject();
+  });
+  await dialogShown;
+  await App.removeAllIpcMainListeners();
+  await expect.poll(async () => (await getOpenProject()).name).toBe(project.name);
+};
+
+// What PAT 3.5.0 through 3.11.0-rc1 saved after 0.85 / 0.1 / 0.05 was entered
+const removeSomeWeights = (pat: any) => {
+  const { discreteVariables } = getPatArgumentInputs(pat, MEASURE, ARGUMENT);
+  delete discreteVariables[0].weight;
+  discreteVariables[1].weight = 0.1;
+  delete discreteVariables[2].weight;
 };
 
 const describeWeights = (title: string, tests: (getProject: () => TmpProject) => void, editPat?: (pat: any) => void) =>
@@ -99,6 +129,24 @@ test.describe('Discrete variable weights', () => {
       expect(getExportedWeights(getProject()).map((v: any) => v.weight)).toStrictEqual([0.34, 0.56, 0.1]);
     });
 
+    test('the arrow keys change a weight in steps of 0.1', async () => {
+      const inputs = await AnalysisPO.fillWeights(MEASURE_TITLE, ARGUMENT, ['0.8', '0.85', '']);
+
+      await inputs[0].press('ArrowUp');
+      await expect(inputs[0]).toHaveValue('0.9');
+      await inputs[0].press('ArrowDown');
+      await inputs[0].press('ArrowDown');
+      await expect(inputs[0]).toHaveValue('0.7');
+
+      // A weight between two steps moves to the next step
+      await inputs[1].press('ArrowUp');
+      await expect(inputs[1]).toHaveValue('0.9');
+
+      await SaveMenuItemPO.click();
+      await ProjectSavedToastPO.isOk();
+      expect(getSavedWeights(getProject()).slice(0, 2)).toStrictEqual([0.7, 0.9]);
+    });
+
     test('a weight above 1 is marked invalid and blocks the OSA export', async () => {
       const inputs = await AnalysisPO.fillWeights(MEASURE_TITLE, ARGUMENT, ['1.5', '0.1', '0.1']);
       await expect(inputs[0]).toHaveClass(/ng-invalid-max/);
@@ -159,13 +207,48 @@ test.describe('Discrete variable weights', () => {
         await expect(AnalysisPO.getWeightMissingWarning(inputs[0])).toBeHidden();
         await expect(AnalysisPO.weightMissingWarnings).toHaveCount(1);
       });
+
+      test.describe('opening another project', () => {
+        let otherProject: TmpProject;
+
+        // Registered after the hook that closes the app, which holds files in the copy
+        test.afterEach(() => otherProject?.remove());
+
+        test('removes the warning toast', async ({}, testInfo) => {
+          await MissingWeightsToastPO.isOk();
+
+          otherProject = new TmpProject(Projects.OFFICE_STUDY, testInfo.workerIndex);
+          await openProject(otherProject);
+
+          await expect(MissingWeightsToastPO.toast).toHaveCount(0);
+        });
+
+        test('shows only the warning toast of that project', async ({}, testInfo) => {
+          await MissingWeightsToastPO.isOk();
+
+          otherProject = new TmpProject(Projects.OFFICE_STUDY, testInfo.workerIndex, removeSomeWeights);
+          await openProject(otherProject);
+
+          await expect(MissingWeightsToastPO.toast).toHaveCount(1);
+        });
+      });
+    },
+    removeSomeWeights
+  );
+
+  describeWeights(
+    'manual project that still has discrete variables without a saved weight',
+    () => {
+      test('no warning toast is shown', async () => {
+        await expect(AnalysisPO.getSelectDropdown(AnalysisPO.EXPECTED_DROPDOWN_MENUS.TYPE)).toBeVisible();
+        expect((await getOpenProject()).variablesMissingWeights).toBe(1);
+
+        await expect(MissingWeightsToastPO.toast).toHaveCount(0);
+      });
     },
     pat => {
-      // What PAT 3.5.0 through 3.11.0-rc1 saved after 0.85 / 0.1 / 0.05 was entered
-      const { discreteVariables } = getPatArgumentInputs(pat, MEASURE, ARGUMENT);
-      delete discreteVariables[0].weight;
-      discreteVariables[1].weight = 0.1;
-      delete discreteVariables[2].weight;
+      removeSomeWeights(pat);
+      pat.analysis_type = 'Manual';
     }
   );
 });

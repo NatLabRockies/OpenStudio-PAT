@@ -59,6 +59,11 @@ export class App {
     );
   }
 
+  /** Removes the handler set by mockIpcMainHandle(), so that the channel can be mocked again */
+  static async removeIpcMainHandler(channel: string) {
+    await App.instance.evaluate(({ ipcMain }, params) => ipcMain.removeHandler(params.channel), { channel });
+  }
+
   static async removeAllIpcMainListeners(channel?: string) {
     try {
       await App.instance?.evaluate(({ ipcMain }, params) => ipcMain.removeAllListeners(params.channel), {

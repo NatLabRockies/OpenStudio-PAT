@@ -92,6 +92,9 @@ export class Project {
 
     vm.clusters = [];
     vm.modified = false;
+    // the open "no saved weight" warning toast, if any (see warnMissingWeights)
+    vm.missingWeightsToast = null;
+    vm.missingWeightsWarningCount = 0;
     vm.analysisType = null;
     vm.cliDebug = null;
     vm.cliVerbose = null;
@@ -221,6 +224,8 @@ export class Project {
   initializeProject() {
     const vm = this;
     if (vm.Message.showDebug()) vm.$log.debug('Project initializeProject');
+    // a warning about the previously open project does not apply to this one
+    vm.clearMissingWeightsWarning();
     if (angular.isDefined(vm.projectName)) {
       const filename = vm.projectDir.path('pat.json');
       if (vm.Message.showDebug()) vm.$log.debug('filename: ', filename);
@@ -237,7 +242,11 @@ export class Project {
         if (!angular.isDefined(vm.measures)) {
           vm.measures = [];
         }
-        vm.warnMissingWeights();
+        // weights are only shown and used in algorithmic analyses
+        // (a project switched to Manual keeps its discrete variable settings)
+        if (vm.pat.analysis_type == 'Algorithmic') {
+          vm.warnMissingWeights();
+        }
 
         // recalculate measure_dir to point to this location (in case project moved/copied)
         _.forEach(vm.measures, (measure) => {
@@ -348,15 +357,29 @@ export class Project {
   // warn when the project being opened has discrete variable values with no weight stored
   warnMissingWeights() {
     const vm = this;
+    vm.clearMissingWeightsWarning();
     const missing = vm.getMissingWeights();
     if (missing.length == 0) return;
+    const warningCount = vm.missingWeightsWarningCount;
 
     const variables = _.map(missing, (item) => `${item.measure}: ${item.variable}`).join(', ');
     vm.$log.warn('Discrete variable values with no saved weight: ', variables);
     vm.$translate('toastr.missingWeights', {variables: variables}).then(translation => {
-      // stays until dismissed
-      vm.toastr.warning(translation, '', {timeOut: 0, extendedTimeOut: 0, closeButton: true});
+      // another project was opened before the message was ready
+      if (warningCount != vm.missingWeightsWarningCount) return;
+      // stays until dismissed, or until another project is opened
+      vm.missingWeightsToast = vm.toastr.warning(translation, '', {timeOut: 0, extendedTimeOut: 0, closeButton: true});
     });
+  }
+
+  // removes the "no saved weight" warning toast, if it is still open
+  clearMissingWeightsWarning() {
+    const vm = this;
+    vm.missingWeightsWarningCount += 1;
+    if (vm.missingWeightsToast) {
+      vm.toastr.clear(vm.missingWeightsToast);
+      vm.missingWeightsToast = null;
+    }
   }
 
   sleep(ms) {
