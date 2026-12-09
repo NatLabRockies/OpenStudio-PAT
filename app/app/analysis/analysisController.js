@@ -1437,6 +1437,12 @@ export class AnalysisController {
     argument.inputs.discreteVariables.push(discreteVariable);
   }
 
+  // true when no weight is stored for a discrete value (a blank weight is stored as '' or null).
+  // Projects saved by PAT 3.5.0 through 3.11.0-rc1 lack weights that were not multiples of 0.1.
+  isWeightMissing(discreteVariable) {
+    return _.isUndefined(discreteVariable.weight);
+  }
+
   showDeltaX() {
     const vm = this;
     if (vm.Message.showDebug()) vm.$log.debug('In showDeltaX');

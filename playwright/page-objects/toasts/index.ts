@@ -1,3 +1,4 @@
+export * from './missing-weights-toast.po';
 export * from './no-server-start-toast.po';
 export * from './project-saved-toast.po';
 export * from './server-alive-toast.po';

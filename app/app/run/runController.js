@@ -672,12 +672,13 @@ export class RunController {
     if (vm.Message.showDebug()) vm.$log.debug('selectedOnly? ', selectedOnly);
     vm.toggleButtons();
 
-    // 1: delete old results (this sets modified flag)
-    vm.deleteResults(selectedOnly);
-
     vm.OsServer.setProgress(20, 'Creating Analysis Zip');
-    // 2: make OSA and zip file
+    // 1: make OSA and zip file
     vm.Project.exportOSA(selectedOnly).then(() => {
+
+      // 2: delete old results (this sets modified flag)
+      // only once the OSA is exported: if the export finds errors, no run starts and the old results are kept
+      vm.deleteResults(selectedOnly);
 
       // 3: hit PAT CLI to start server (local or remote)
       vm.OsServer.setProgress(30, 'Starting server');

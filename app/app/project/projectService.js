@@ -33,6 +33,9 @@ import jsZip from 'jszip';
 import fs from 'fs';
 import archiver from 'archiver';
 
+// weights that add up to 1 can come out slightly over in floating point (0.34 + 0.56 + 0.1 is 1.0000000000000002)
+const WEIGHT_SUM_TOLERANCE = 1e-9;
+
 export class Project {
   constructor($q, $log, $http, $uibModal, RemoteHelper, MeasureManager, $sce, Message, toastr, $translate) {
     'ngInject';
@@ -89,6 +92,9 @@ export class Project {
 
     vm.clusters = [];
     vm.modified = false;
+    // the open "no saved weight" warning toast, if any (see warnMissingWeights)
+    vm.missingWeightsToast = null;
+    vm.missingWeightsWarningCount = 0;
     vm.analysisType = null;
     vm.cliDebug = null;
     vm.cliVerbose = null;
@@ -218,6 +224,8 @@ export class Project {
   initializeProject() {
     const vm = this;
     if (vm.Message.showDebug()) vm.$log.debug('Project initializeProject');
+    // a warning about the previously open project does not apply to this one
+    vm.clearMissingWeightsWarning();
     if (angular.isDefined(vm.projectName)) {
       const filename = vm.projectDir.path('pat.json');
       if (vm.Message.showDebug()) vm.$log.debug('filename: ', filename);
@@ -233,6 +241,11 @@ export class Project {
         vm.measures = vm.pat.measures;
         if (!angular.isDefined(vm.measures)) {
           vm.measures = [];
+        }
+        // weights are only shown and used in algorithmic analyses
+        // (a project switched to Manual keeps its discrete variable settings)
+        if (vm.pat.analysis_type == 'Algorithmic') {
+          vm.warnMissingWeights();
         }
 
         // recalculate measure_dir to point to this location (in case project moved/copied)
@@ -318,6 +331,55 @@ export class Project {
 
     if (vm.Message.showDebug()) vm.$log.debug('Server Scripts: ', vm.serverScripts);
 
+  }
+
+  // Discrete variables that have values with no weight stored at all.
+  // PAT stores '' or null for a weight that is left blank. PAT 3.5.0 through 3.11.0-rc1 stored nothing for a weight
+  // that was not a multiple of 0.1, and then ran the analysis as if it had been left blank.
+  getMissingWeights() {
+    const vm = this;
+    const missing = [];
+    _.forEach(vm.measures, (measure) => {
+      _.forEach(measure.arguments, (arg) => {
+        if (arg.inputs && arg.inputs.variableSetting == 'Discrete' && arg.inputs.distribution != 'Integer Sequence') {
+          if (_.some(arg.inputs.discreteVariables, (valueHash) => _.isUndefined(valueHash.weight))) {
+            missing.push({
+              measure: measure.display_name || measure.name,
+              variable: arg.display_name || arg.name
+            });
+          }
+        }
+      });
+    });
+    return missing;
+  }
+
+  // warn when the project being opened has discrete variable values with no weight stored
+  warnMissingWeights() {
+    const vm = this;
+    vm.clearMissingWeightsWarning();
+    const missing = vm.getMissingWeights();
+    if (missing.length == 0) return;
+    const warningCount = vm.missingWeightsWarningCount;
+
+    const variables = _.map(missing, (item) => `${item.measure}: ${item.variable}`).join(', ');
+    vm.$log.warn('Discrete variable values with no saved weight: ', variables);
+    vm.$translate('toastr.missingWeights', {variables: variables}).then(translation => {
+      // another project was opened before the message was ready
+      if (warningCount != vm.missingWeightsWarningCount) return;
+      // stays until dismissed, or until another project is opened
+      vm.missingWeightsToast = vm.toastr.warning(translation, '', {timeOut: 0, extendedTimeOut: 0, closeButton: true});
+    });
+  }
+
+  // removes the "no saved weight" warning toast, if it is still open
+  clearMissingWeightsWarning() {
+    const vm = this;
+    vm.missingWeightsWarningCount += 1;
+    if (vm.missingWeightsToast) {
+      vm.toastr.clear(vm.missingWeightsToast);
+      vm.missingWeightsToast = null;
+    }
   }
 
   sleep(ms) {
@@ -1185,6 +1247,15 @@ export class Project {
                 vm.osaErrors.push(`Discrete variable values must all be unique in measure: ${measure.display_name}, variable: ${v.display_name}`);
               }
 
+              // check the weights (pivots do not use them)
+              if (arg.inputs.variableSetting == 'Discrete') {
+                _.forEach(vm.getDiscreteWeightErrors(arg.inputs.discreteVariables), (weightError) => {
+                  const message = `Discrete variable ${weightError} in measure: ${measure.display_name}, variable: ${v.display_name}`;
+                  vm.$log.error(message);
+                  vm.osaErrors.push(message);
+                });
+              }
+
               v.uncertainty_description.attributes.push({name: 'discrete', values_and_weights: valArr});
             }
 
@@ -1251,9 +1322,9 @@ export class Project {
     });
     if (vm.Message.showDebug()) vm.$log.debug('current weight sum: ', weightSum);
 
-    if (weightSum > 1) {
-      vm.$log.error('ERROR: weights do not add up to 1');
-      // TODO: what to do here?
+    if (weightSum > 1 + WEIGHT_SUM_TOLERANCE) {
+      // reported to the user by getDiscreteWeightErrors()
+      vm.$log.error('ERROR: weights add up to more than 1');
     }
 
     let missingCount = 0;
@@ -1266,7 +1337,8 @@ export class Project {
 
     if (missingCount > 0) {
       if (vm.Message.showDebug()) vm.$log.debug('calculating missing weights');
-      const weightVal = (1 - weightSum) / missingCount; // TODO: limit
+      // blank weights share what is left over (never negative)
+      const weightVal = Math.max(0, (1 - weightSum) / missingCount);
       if (vm.Message.showDebug()) vm.$log.debug('calculated weight Val: ', weightVal);
       _.forEach(valArr, (valueHash) => {
         if (!vm.isNumeric(valueHash.weight)) {
@@ -1277,6 +1349,25 @@ export class Project {
 
     if (vm.Message.showDebug()) vm.$log.debug('Final discrete values array: ', valArr);
     return valArr;
+  }
+
+  // Problems with the weights entered for a discrete variable, as messages for the OSA errors list.
+  // Blank weights are not a problem: they share what the entered weights leave over.
+  getDiscreteWeightErrors(discreteVariables) {
+    const vm = this;
+    const weights = [];
+    _.forEach(discreteVariables, (valueHash) => {
+      if (vm.isNumeric(valueHash.weight)) weights.push(parseFloat(valueHash.weight));
+    });
+
+    if (_.some(weights, (weight) => weight < 0 || weight > 1)) {
+      return ['weights must be between 0 and 1'];
+    }
+    const weightSum = _.sum(weights);
+    if (weightSum > 1 + WEIGHT_SUM_TOLERANCE) {
+      return [`weights add up to more than 1 (${_.round(weightSum, 6)})`];
+    }
+    return [];
   }
 
   isNumeric(n) {

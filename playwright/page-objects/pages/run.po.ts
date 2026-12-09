@@ -23,7 +23,8 @@ export class RunPO extends PagePO {
   };
   static readonly EXPECTED_PROGRESS_BAR_TEXT = {
     ANALYSIS_STARTED: 'Analysis started',
-    ANALYSIS_COMPLETED: 'Analysis completed'
+    ANALYSIS_COMPLETED: 'Analysis completed',
+    SERVER_ERROR: 'Server Error'
   };
   static readonly EXPECTED_ALG_NO_LOCAL_MSG = `Algorithmic analyses cannot be run locally.  Select 'Run on Cloud' from the dropdown above to run this analysis remotely.`;
 
@@ -81,6 +82,41 @@ export class RunPO extends PagePO {
 
   static async getProgressBarPercent() {
     return Number(await this.progressBar.getAttribute('aria-valuenow'));
+  }
+
+  /**
+   * Makes the server start fail, so that a run stops after the OSA export and the handling
+   * of old results, without starting a server.
+   */
+  static async failServerStart() {
+    await App.page.evaluate(() => {
+      const injector = (window as any).angular.element(document.querySelector('[ng-app]')).injector();
+      injector.get('OsServer').startServer = () => injector.get('$q').reject('server start disabled by the test');
+    });
+  }
+
+  /**
+   * Same as the "Run Entire Workflow" button, which an algorithmic analysis only shows once
+   * PAT is connected to a remote server.
+   */
+  static async runEntireWorkflowWithoutServer() {
+    await App.page.evaluate(() => {
+      const scope = (window as any).angular.element(document.querySelector('#runType')).scope();
+      scope.$apply(() => {
+        scope.run.warnBeforeDelete('run');
+      });
+    });
+  }
+
+  /** The analysis ID and datapoints that the app holds for the open project */
+  static async getAnalysisState(): Promise<{ analysisID: string | null; datapointIDs: string[] }> {
+    return App.page.evaluate(() => {
+      const project = (window as any).angular.element(document.querySelector('[ng-app]')).injector().get('Project');
+      return {
+        analysisID: project.getAnalysisID(),
+        datapointIDs: project.getDatapoints().map((datapoint: any) => datapoint.id)
+      };
+    });
   }
 
   static async getRunID() {

@@ -453,7 +453,7 @@
                 </div>
                 <div class="col-sm-4" ng-show="analysis.$scope.showDeltaX">
                   <label class="normal-text" translate>analysis.algorithmic.grid.deltaX</label>
-                  <input class="form-control" type="number" ng-model="argument.inputs.deltaX" step="0.01"
+                  <input class="form-control" type="number" step="0.01" any-precision ng-model="argument.inputs.deltaX"
                          ng-change="analysis.setIsModified()">
                 </div>
               </div>
@@ -580,9 +580,13 @@
                           </div>
                         </div>
                         <div class="col-sm-4" ng-show="argument.inputs.variableSetting != 'Pivot'">
-                          <input class="form-control" type="number" min="0" max="1" step="0.1"
+                          <input class="form-control discrete-weight" type="number" min="0" max="1" step="0.1" any-precision
                                  ng-change="analysis.setIsModified()"
-                                 ng-model="discreteVariable.weight">
+                                 ng-model="discreteVariable.weight"
+                                 ng-model-options="{allowInvalid: true}">
+                          <span class="discrete-weight-error" translate>analysis.algorithmic.weightRangeError</span>
+                          <span class="discrete-weight-missing" ng-if="analysis.isWeightMissing(discreteVariable)"
+                                translate>analysis.algorithmic.weightMissing</span>
                         </div>
                         <div class="col-sm-2 pad-top-5">
                           <span class="glyphicon glyphicon-remove-sign black-button header-text"
@@ -919,9 +923,13 @@
                           </div>
                         </div>
                         <div class="col-sm-4" ng-show="argument.inputs.variableSetting != 'Pivot'">
-                          <input class="form-control" type="number" min="0" max="1" step="0.1"
+                          <input class="form-control discrete-weight" type="number" min="0" max="1" step="0.1" any-precision
                                  ng-change="analysis.setIsModified()"
-                                 ng-model="discreteVariable.weight">
+                                 ng-model="discreteVariable.weight"
+                                 ng-model-options="{allowInvalid: true}">
+                          <span class="discrete-weight-error" translate>analysis.algorithmic.weightRangeError</span>
+                          <span class="discrete-weight-missing" ng-if="analysis.isWeightMissing(discreteVariable)"
+                                translate>analysis.algorithmic.weightMissing</span>
                         </div>
                         <div class="col-sm-2 pad-top-5">
                           <span class="glyphicon glyphicon-remove-sign black-button header-text"
@@ -1259,9 +1267,13 @@
                           </div>
                         </div>
                         <div class="col-sm-4" ng-show="argument.inputs.variableSetting != 'Pivot'">
-                          <input class="form-control" type="number" min="0" max="1" step="0.1"
+                          <input class="form-control discrete-weight" type="number" min="0" max="1" step="0.1" any-precision
                                  ng-change="analysis.setIsModified()"
-                                 ng-model="discreteVariable.weight">
+                                 ng-model="discreteVariable.weight"
+                                 ng-model-options="{allowInvalid: true}">
+                          <span class="discrete-weight-error" translate>analysis.algorithmic.weightRangeError</span>
+                          <span class="discrete-weight-missing" ng-if="analysis.isWeightMissing(discreteVariable)"
+                                translate>analysis.algorithmic.weightMissing</span>
                         </div>
                         <div class="col-sm-2 pad-top-5">
                           <span class="glyphicon glyphicon-remove-sign black-button header-text"

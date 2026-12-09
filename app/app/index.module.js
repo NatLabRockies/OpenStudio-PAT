@@ -33,6 +33,7 @@ import {config} from './index.config';
 import {routerConfig} from './index.route';
 import {runBlock} from './index.run';
 import {AnalysisController} from '../app/analysis/analysisController';
+import {anyPrecision} from '../app/analysis/anyPrecisionDirective';
 import {BCL} from '../app/bcl/bclService';
 import {DependencyManager} from '../app/main/dependencyManagerService';
 import {DesignAlternativesController} from '../app/design_alts/designAlternativesController';
@@ -114,6 +115,7 @@ angular.module('PAT', ['ngAnimate', 'ngSanitize', 'ngMessages', 'ngAria', 'ngRes
   .controller('ReportsController', ReportsController)
   .controller('ServerController', ServerController)
   .controller('StatusBarController', StatusBarController)
+  .directive('anyPrecision', anyPrecision)
   .service('BCL', BCL)
   .service('MeasureManager', MeasureManager)
   .service('DependencyManager', DependencyManager)

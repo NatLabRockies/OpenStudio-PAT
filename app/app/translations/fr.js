@@ -126,7 +126,8 @@ export default {
     saveAsServerStartInProgress: 'Unable to "Save As" while server is starting. Please try again, once the server has fully started.',
     newServerStarted: 'New server started.',
     deprecationWarning: 'Avertissement de dépréciation: la version 3.1 de PAT n\'inclura pas l\'option Amazon Cloud Remote Server. Veuillez consulter les notes de mise à jour du OpenStudio Server 3.0.0 pour des détails additionels sur le déploiement en nuage.',
-    noMoreLocalServerDefaultStart: 'Local Server ne démarre plus automatiquement.  Si vous désirez utiliser Local Server, il peut être démarrer manuellement dans le menu Server Tools.'
+    noMoreLocalServerDefaultStart: 'Local Server ne démarre plus automatiquement.  Si vous désirez utiliser Local Server, il peut être démarrer manuellement dans le menu Server Tools.',
+    missingWeights: 'Ce projet contient des valeurs de variables discrètes sans poids enregistré. Les versions 3.5.0 à 3.11.0-rc1 de PAT n\'enregistraient pas les poids qui n\'étaient pas des multiples de 0,1, et exécutaient l\'analyse comme s\'ils étaient vides. Vérifiez les poids dans l\'onglet Analyse pour : {{variables}}'
   },
   analysis: {
     title: 'Analyse',
@@ -229,6 +230,8 @@ export default {
       serverScripts: 'Scripts de serveur',
       serverScriptsMessage: 'Si votre analyse nécessite des scripts d\'initialisation ou de finalisation de serveur et de travailleur, ajoutez-les ici. Notez que ces scripts ne s\'exécutent pas sur un serveur local; Ils ne peuvent être exécutés que sur un serveur cloud.',
       warning: 'Le paramètre de variable sélectionné n\'est pas valide pour cet algorithme. La variable sera traitée comme un argument statique lors de l\'exécution de la simulation.',
+      weightRangeError: 'Entrez un nombre de 0 à 1.',
+      weightMissing: 'Aucun poids enregistré. Entrez-le à nouveau.',
       modelDependentCustom: 'Ou valeur personalisée (a préseance)',
       grid: {
         max: 'Max',

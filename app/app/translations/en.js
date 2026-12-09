@@ -124,7 +124,8 @@ export default {
     projectNameError: 'Project cannot be named PAT',
     saveAsServerStartInProgress: 'Unable to "Save As" while server is starting. Please try again, once the server has fully started.',
     newServerStarted: 'New server started.',
-    noMoreLocalServerDefaultStart: 'Local Server no longer start by default.  You can start Local Server manually from the Server Tools menu.'
+    noMoreLocalServerDefaultStart: 'Local Server no longer start by default.  You can start Local Server manually from the Server Tools menu.',
+    missingWeights: 'This project has discrete variable values with no saved weight. PAT 3.5.0 through 3.11.0-rc1 did not save weights that were not multiples of 0.1, and ran the analysis as if they were blank. Check the weights on the Analysis tab for: {{variables}}'
   },
   analysis: {
     title: 'Analysis',
@@ -230,6 +231,8 @@ export default {
       serverScriptsMessage: 'If your analysis requires analysis and datapoint initialization or finalization scripts, add them here.  Note that these scripts will not run on a local server; they can only be run on a cloud server.',
       modelDependentCustom: 'Or custom value (takes precedence)',
       warning: 'The selected variable setting is invalid for this algorithm.  The variable will be treated as a static argument when running the simulation.',
+      weightRangeError: 'Enter a number from 0 to 1.',
+      weightMissing: 'No saved weight. Enter it again.',
       grid: {
         max: 'Max',
         min: 'Min',
